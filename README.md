@@ -18,9 +18,9 @@ Duża różnica między średnią a minimum dla `Sign` wynika z pętli odrzuceń
 
 | Operacja | Średnia [µs] | Minimum [µs] | Przepustowość [op/s] |
 |----------|-------------:|-------------:|---------------------:|
-| KeyGen   |       132.20 |       112.15 |                7 564 |
-| Sign     |       566.72 |       180.71 |                1 765 |
-| Verify   |       129.82 |       110.64 |                7 703 |
+| KeyGen   |       132.90 |       111.71 |                7 524 |
+| Sign     |       572.80 |       180.12 |                1 746 |
+| Verify   |       130.72 |       110.28 |                7 650 |
 
 | Operacja | Laptop ref [µs] | Laptop opt [µs] | Przysp. | Cora Z7 ref [µs] | Cora Z7 opt [µs] | Przysp. |
 |----------|----------------:|----------------:|--------:|-----------------:|-----------------:|--------:|
@@ -28,3 +28,12 @@ Duża różnica między średnią a minimum dla `Sign` wynika z pętli odrzuceń
 | Sign     | 566.72          | –               | –       | –                | –                | –       |
 | Verify   | 129.82          | –               | –       | –                | –                | –       |
 
+KeyGen:
+  Average: 132.90 us (7524 ops/sec)
+  Minimum: 111.71 us
+Sign:
+  Average: 572.80 us (1746 ops/sec)
+  Minimum: 180.12 us
+Verify:
+  Average: 130.72 us (7650 ops/sec)
+  Minimum: 110.28 us
