@@ -78,9 +78,10 @@ void invntt_tomont(int32_t a[N]) {
   unsigned int start, len, j, k;
   int32_t t, zeta;
   const int32_t f = 41978; // mont^2/256
+  const int32_t zf = 3975713; // uzyskano z printf("zf = %d\n", montgomery_reduce((int64_t)f * (-zetas[1])));
 
   k = 256;
-  for(len = 1; len < N; len <<= 1) {
+  for(len = 1; len < N/2; len <<= 1) {
     for(start = 0; start < N; start = j + len) {
       zeta = -zetas[--k];
       for(j = start; j < start + len; ++j) {
@@ -92,7 +93,9 @@ void invntt_tomont(int32_t a[N]) {
     }
   }
 
-  for(j = 0; j < N; ++j) {
-    a[j] = montgomery_reduce((int64_t)f * a[j]);
+  for(j = 0; j < N/2; ++j) {
+     t = a[j];
+    a[j]   =  montgomery_reduce((int64_t) f  * (t + a[j+128]));  
+    a[j+128] =  montgomery_reduce((int64_t) zf * (t - a[j+128])); 
   }
 }
