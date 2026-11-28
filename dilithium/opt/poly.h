@@ -53,6 +53,11 @@ void poly_uniform_gamma1(poly *a,
 #define poly_challenge DILITHIUM_NAMESPACE(poly_challenge)
 void poly_challenge(poly *c, const uint8_t seed[CTILDEBYTES]);
 
+#define poly_challenge_sparse DILITHIUM_NAMESPACE(poly_challenge_sparse)
+void poly_challenge_sparse(uint8_t pos[TAU], int32_t sgn[TAU], const poly *c);
+#define poly_mul_sparse DILITHIUM_NAMESPACE(poly_mul_sparse)
+void poly_mul_sparse(poly *r, const poly *a, const uint8_t pos[TAU], const int32_t sgn[TAU]);
+
 #define polyeta_pack DILITHIUM_NAMESPACE(polyeta_pack)
 void polyeta_pack(uint8_t *r, const poly *a);
 #define polyeta_unpack DILITHIUM_NAMESPACE(polyeta_unpack)

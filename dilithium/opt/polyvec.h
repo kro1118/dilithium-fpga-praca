@@ -26,6 +26,10 @@ void polyvecl_add(polyvecl *w, const polyvecl *u, const polyvecl *v);
 void polyvecl_ntt(polyvecl *v);
 #define polyvecl_invntt_tomont DILITHIUM_NAMESPACE(polyvecl_invntt_tomont)
 void polyvecl_invntt_tomont(polyvecl *v);
+
+#define polyvecl_mul_sparse DILITHIUM_NAMESPACE(polyvecl_mul_sparse)
+void polyvecl_mul_sparse(polyvecl *r, const polyvecl *v, const uint8_t pos[TAU], const int32_t sgn[TAU]);
+
 #define polyvecl_pointwise_poly_montgomery DILITHIUM_NAMESPACE(polyvecl_pointwise_poly_montgomery)
 void polyvecl_pointwise_poly_montgomery(polyvecl *r, const poly *a, const polyvecl *v);
 #define polyvecl_pointwise_acc_montgomery \
@@ -64,6 +68,10 @@ void polyveck_shiftl(polyveck *v);
 void polyveck_ntt(polyveck *v);
 #define polyveck_invntt_tomont DILITHIUM_NAMESPACE(polyveck_invntt_tomont)
 void polyveck_invntt_tomont(polyveck *v);
+
+#define polyveck_mul_sparse DILITHIUM_NAMESPACE(polyveck_mul_sparse)
+void polyveck_mul_sparse(polyveck *r, const polyveck *v, const uint8_t pos[TAU], const int32_t sgn[TAU]);
+
 #define polyveck_pointwise_poly_montgomery DILITHIUM_NAMESPACE(polyveck_pointwise_poly_montgomery)
 void polyveck_pointwise_poly_montgomery(polyveck *r, const poly *a, const polyveck *v);
 

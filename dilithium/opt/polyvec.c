@@ -94,6 +94,20 @@ void polyvecl_invntt_tomont(polyvecl *v) {
     poly_invntt_tomont(&v->vec[i]);
 }
 
+void polyvecl_mul_sparse(polyvecl *r, const polyvecl *v, const uint8_t pos[TAU], const int32_t sgn[TAU]) {
+  unsigned int i;
+
+  for(i = 0; i < L; ++i)
+    poly_mul_sparse(&r->vec[i], &v->vec[i], pos, sgn);
+}
+
+void polyveck_mul_sparse(polyveck *r, const polyveck *v, const uint8_t pos[TAU], const int32_t sgn[TAU]) {
+  unsigned int i;
+
+  for(i = 0; i < K; ++i)
+    poly_mul_sparse(&r->vec[i], &v->vec[i], pos, sgn);
+}
+
 void polyvecl_pointwise_poly_montgomery(polyvecl *r, const poly *a, const polyvecl *v) {
   unsigned int i;
 

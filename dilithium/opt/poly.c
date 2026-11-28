@@ -520,6 +520,44 @@ void poly_challenge(poly *c, const uint8_t seed[CTILDEBYTES]) {
   }
 }
 
+/*
+  Zamienia wielomian wyzwaniua c na listę pozucji i znaków niezerowych współczynników
+*/
+
+void poly_challenge_sparse(uint8_t pos[TAU], int32_t sgn[TAU], const poly *c) {
+  unsigned int i, n = 0;
+
+  for(i = 0; i < N; ++i) {
+    if(c->coeffs[i]) {
+      pos[n] = i;
+      sgn[n] = c->coeffs[i];
+      ++n;
+    }
+  }
+}
+
+/*
+  Mnożenie r = c * a w Z[X]/(X^N + 1), bez ntt i bez redukcji. Współczynniki, które
+  wychodzą poza X^(N-1), wracają na początek ze zmienionym znakiem.
+*/
+
+void poly_mul_sparse(poly *r, const poly *a, const uint8_t pos[TAU], const int32_t sgn[TAU]) {
+  unsigned int i, k, p;
+  int32_t s;
+
+  for(k = 0; k < N; ++k)
+    r->coeffs[k] = 0;
+
+  for(i = 0; i < TAU; ++i) {
+    p = pos[i];
+    s = sgn[i];
+    for(k = 0; k < N - p; ++k)          /* zwykłe przesunięcie o p */
+      r->coeffs[k + p] += s * a->coeffs[k];
+    for(k = N - p; k < N; ++k)          /* zawinięcie: X^N = -1 */
+      r->coeffs[k + p - N] -= s * a->coeffs[k];
+  }
+}
+
 /*************************************************
 * Name:        polyeta_pack
 *
