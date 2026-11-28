@@ -1,2 +1,46 @@
+#  Profilowanie 
 callgrind.out.*
 *.callgrind
+
+#  keccak/ProtypC: binarki i duże pliki testowe 
+keccak/ProtypC/shake256
+keccak/ProtypC/test_100mb.bin
+
+#  Symulacja / synteza (Simulation.sh, xsim, Vivado batch)
+xsim.dir/
+.Xil/
+*.jou
+*.log
+*.pb
+*.wdb
+*.rpt
+sources.prj
+run_synth.tcl
+webtalk*
+
+#  Projekty Vivado (na przyszłość)
+*.cache/
+*.hw/
+*.runs/
+*.sim/
+*.gen/
+*.ip_user_files/
+*.srcs/sources_1/bd/*/ip/
+*.srcs/sources_1/bd/*/ipshared/
+NA/
+
+#  Workspace Vitis 
+_ide/
+.metadata/
+**/build/
+**/logs/
+
+#  Python 
+__pycache__/
+*.pyc
+
+#  Edytory / system 
+.vscode/
+*.swp
+*~
+.DS_Store
