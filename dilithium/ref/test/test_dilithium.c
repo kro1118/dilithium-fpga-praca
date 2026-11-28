@@ -7,7 +7,7 @@
 
 #define MLEN 59
 #define CTXLEN 14 
-#define NTESTS 5
+#define NTESTS 10000
 
 static inline uint64_t get_time_ns(void) {
     struct timespec ts;

@@ -48,7 +48,6 @@ int crypto_sign_keypair(uint8_t *pk, uint8_t *sk) {
   s1hat = s1;
   polyvecl_ntt(&s1hat);
   polyvec_matrix_pointwise_montgomery(&t1, mat, &s1hat);
-  polyveck_reduce(&t1);
   polyveck_invntt_tomont(&t1);
 
   /* Add error vector s2 */
@@ -137,7 +136,6 @@ rej:
   z = y;
   polyvecl_ntt(&z);
   polyvec_matrix_pointwise_montgomery(&w1, mat, &z);
-  polyveck_reduce(&w1);
   polyveck_invntt_tomont(&w1);
 
   /* Decompose w and call the random oracle */

@@ -2,6 +2,8 @@
 #include "params.h"
 #include "polyvec.h"
 #include "poly.h"
+// dodano do obsługi zmienionej funkcji polyvec_matrix_pointwise_montgomery()
+#include "reduce.h"
 
 /*************************************************
 * Name:        expand_mat
@@ -110,17 +112,22 @@ void polyvecl_pointwise_poly_montgomery(polyvecl *r, const poly *a, const polyve
 *              - const polyvecl *u: pointer to first input vector
 *              - const polyvecl *v: pointer to second input vector
 **************************************************/
+
+/*
+  Funkcja zastąpiona przez inną, nie wywołująca montgomery reduce przy każdym mnożeniu
+*/
 void polyvecl_pointwise_acc_montgomery(poly *w,
                                        const polyvecl *u,
                                        const polyvecl *v)
 {
-  unsigned int i;
-  poly t;
+  unsigned int i, j;
+  int64_t acc;
 
-  poly_pointwise_montgomery(w, &u->vec[0], &v->vec[0]);
-  for(i = 1; i < L; ++i) {
-    poly_pointwise_montgomery(&t, &u->vec[i], &v->vec[i]);
-    poly_add(w, w, &t);
+  for (i = 0; i < N; i++) {
+    acc = 0;
+    for (j=0; j < L; j++)
+      acc += (int64_t) u->vec[j].coeffs[i] * v->vec[j].coeffs[i];
+    w->coeffs[i] = montgomery_reduce(acc);
   }
 }
 
