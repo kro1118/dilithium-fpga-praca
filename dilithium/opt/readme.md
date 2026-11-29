@@ -13,7 +13,7 @@ Przyspieszenie względem `ref` po każdym kolejnym kroku (Dilithium3):
 | 1 | Funkcje redukcji jako `static inline` | `433beb7` | 1.08× | 1.17× | 1.09× |
 | 2 | Leniwa redukcja w mnożeniu Â·v | `054d408` | 1.15× | 1.26× | 1.16× |
 | 3 | Czynnik `f` w ostatniej warstwie invNTT | `260b860` | 1.17× | 1.34× | 1.18× |
-| 4 | Mnożenie przez rzadkie **c** bez NTT | — | 1.16× | **1.51×** | 1.18× |
+| 4 | Mnożenie przez rzadkie **c** bez NTT | `8849527` | 1.16× | **1.51×** | 1.18× |
 
 Czasy po wszystkich krokach: KeyGen **100 µs**, Sign **331 µs**, Verify **97 µs**
 (`ref`: 117 / 499 / 115 µs).
