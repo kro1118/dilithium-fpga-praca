@@ -1,4 +1,4 @@
-# FPGADilithium
+# dilithium-fpga-praca
 Repozytorium pracy inżynierskiej obejmującej akcelerację algorytmu Dilithium na platformie FPGA, na podstawie kodu źródłowego twórców. Wspomniany kod źródłowy znajduje się w katalogu [`/dilithium/ref`](dilithium/ref). Dodatkowo, kod ten można stosunkowo łatwo zoptymalizować i kod po jego wstępnej obróbce znajduje się w katalogu [`/dilithium/opt`](dilithium/opt). Prototypy modułu Keccak w C i SystemVerilogu znajdują się w katalogu [`/keccak`](keccak), a projekt Vitis z programami pomiarowymi dla płytki w katalogu [`/rawMicro`](rawMicro).
 
 ## Wyniki testów
