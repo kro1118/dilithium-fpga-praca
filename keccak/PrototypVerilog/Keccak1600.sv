@@ -1,19 +1,18 @@
 `timescale 1ns / 1ps
 
 module Keccak1600 (
-    input  wire i_clk,
-    input  wire i_rst,
-    input  wire i_valid,
-    input  wire i_ready,
-    input  wire i_mode_shake128, // Sygnał sterujący, informujący o tym czy aktualnie akcelerowany jest shake 128 czy shake 256 
-    input  wire [7:0] i_keep, // Sygnał informujący moduł ile bajtów należy odczytać w ostatniej wiadomości
-    input  wire [15:0] i_squeeze_len,
-    input  wire i_last,
-    input  wire [63:0] i_data,
-    output wire o_ready,
-    output wire o_valid,
-    output wire o_last,
-    output wire [63:0] o_data
+    input  wire aclk,
+    input  wire aresetn,
+    input  wire s_axis_tvalid,
+    input  wire [7:0] s_axis_tkeep, // Sygnał informujący moduł ile bajtów należy odczytać w ostatniej wiadomości
+    input  wire s_axis_tlast,
+    input  wire [63:0] s_axis_tdata,
+    output wire s_axis_tready,
+
+    output wire [63:0] m_axis_tdata,
+    input  wire m_axis_tready,
+    output wire m_axis_tvalid,
+    output wire m_axis_tlast
 );
 
 /*
@@ -80,6 +79,9 @@ wire [3:0] keep_bytes_numeric;
 reg padding_added; // Zmienna informująca czy dodano padding
 reg squeeze_active; // Zmienna przechowująca informację o tym czy algorytm znajduje się w stanie squeeze czy absorb
 
+reg mode128_q;
+reg [15:0] out_len_q;
+
 // Funkcja pomocnicza
 function automatic [63:0] rot64(input [63:0] val, input [5:0] r);
     rot64 = (r == 0) ? val : ((val << r) | (val >> (64 - r)));
@@ -144,21 +146,24 @@ always@(*) begin
 
 end
 
-wire [63:0] keep_mask = { {8{i_keep[7]}}, {8{i_keep[6]}}, {8{i_keep[5]}}, {8{i_keep[4]}},
-                          {8{i_keep[3]}}, {8{i_keep[2]}}, {8{i_keep[1]}}, {8{i_keep[0]}} };
-wire [63:0] data_masked = i_last ? (i_data & keep_mask) : i_data;
+wire [63:0] keep_mask = { {8{s_axis_tkeep[7]}}, {8{s_axis_tkeep[6]}}, {8{s_axis_tkeep[5]}}, {8{s_axis_tkeep[4]}},
+                          {8{s_axis_tkeep[3]}}, {8{s_axis_tkeep[2]}}, {8{s_axis_tkeep[1]}}, {8{s_axis_tkeep[0]}} };
+wire [63:0] data_masked = s_axis_tlast ? (s_axis_tdata & keep_mask) : s_axis_tdata;
 
-assign o_last = (state == SQUEEZE && (squeeze_len + 1 == i_squeeze_len));
-assign o_ready = (state ==  IDLE) || (state == ABSORB);
-assign o_valid = (state == SQUEEZE);
-assign o_data  = lines[input_index];
+/*
+    Konfiguracja kontrolnych sygnałów wyjściowych
+*/
+assign m_axis_tlast = (state == SQUEEZE && (squeeze_len + 1 == out_len_q));
+assign s_axis_tready = (state ==  IDLE) || (state == ABSORB);
+assign m_axis_tvalid = (state == SQUEEZE);
+assign m_axis_tdata  = lines[input_index];
 
 /*
     FSM
 */
 
-always_ff @(posedge i_clk) begin
-    if (i_rst) begin
+always_ff @(posedge aclk) begin
+    if (!aresetn) begin
         padding_added   <=  1'b0;
         squeeze_active  <=  1'b0;
         rounds          <=  6'b0;
@@ -172,28 +177,44 @@ always_ff @(posedge i_clk) begin
         case (state)
 
             IDLE: begin
-                if (i_valid) begin
-                    state           <=  (i_last)?PAD:ABSORB;
-                    lines[0]        <=  data_masked;
-                    lines[1:24]     <= '{default: 64'b0};
-                    keep_bytes      <=  (i_last)?i_keep:8'b0;
-                    squeeze_active  <=  (i_last)?1'b1:1'b0;
-                    padding_added   <=  1'b0;
-                    squeeze_len     <=  16'b0;
-                    input_index     <=  6'b1;
-                    input_max_index <=  (i_mode_shake128) ? 20 : 16;
+                /*
+                    Obsługa nagłówka
+                    +-+-+-+-+-+-+-+-+-+-+-+-+-+
+                    |  L  |M|       PAD       |
+                    +-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+                    L - Długość danych na wyjściu w 64 bitowych słowach - 16 bitów
+                    M - Bit regulujący, czy moduł ma działać w trybie SHAKE128 (domyślnie SHAKE256)
+                    PAD - wyzerowane
+                */
+                if (s_axis_tvalid && s_axis_tready) begin
+                    out_len_q       <= s_axis_tdata[15:0];
+                    mode128_q       <= s_axis_tdata[16];
+                    input_max_index <= s_axis_tdata[16] ? 20 : 16;
+                    lines           <= '{default: 64'b0};        
+                    input_index     <= 0;
+                    squeeze_len     <= 0;
+                    padding_added   <= 1'b0;
+                    if (s_axis_tlast) begin                       
+                        squeeze_active <= 1'b1;
+                        keep_bytes     <= 8'hFF;
+                        state          <= PAD;
+                    end else begin
+                        squeeze_active <= 1'b0;
+                        state          <= ABSORB;
+                    end
                 end
             end
 
             ABSORB: begin 
-                if (i_valid) begin
-                    lines[input_index]  <=  i_data ^ data_masked[input_index];
+                if (s_axis_tvalid && s_axis_tready) begin
+                    lines[input_index] <= data_masked ^ lines[input_index];   
                     input_index         <=  input_index + 1;
-                    state <= (i_last) ? PAD :
+                    state <= (s_axis_tlast) ? PAD :
                            (input_index == input_max_index) ? ROUNDS : ABSORB;
-                    if (i_last) begin
+                    if (s_axis_tlast) begin
                         squeeze_active <= 1'b1;
-                        keep_bytes     <= i_keep;
+                        keep_bytes     <= s_axis_tkeep;
                     end
                 end
             end
@@ -228,10 +249,10 @@ always_ff @(posedge i_clk) begin
             end
 
             SQUEEZE: begin
-                if (i_ready && o_valid) begin
+                if (m_axis_tready && m_axis_tvalid) begin
                 input_index <= input_index + 1;
                 squeeze_len <= squeeze_len + 1;
-                if (squeeze_len + 1 == i_squeeze_len) begin
+                if (squeeze_len + 1 == out_len_q) begin
                     state <= IDLE;
                 end else if (input_index == input_max_index) 
                     state <= ROUNDS;

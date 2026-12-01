@@ -4,8 +4,7 @@ module tb_keccak1600;
 
     // Sygnały zegara i sterowania
     logic        clk = 0;
-    logic        rst = 1;
-    logic        first = 0;
+    logic        aresetn = 0; // Reset aktywny zerem
     logic        valid = 0;
     logic        ready = 1; // Zawsze gotowy na odbiór wyjścia
     logic        mode_shake128 = 0; // 0 = SHAKE-256
@@ -25,26 +24,23 @@ module tb_keccak1600;
     localparam [63:0] EXP [0:3] = '{
         64'h77a8_6013_6066_3348,
         64'h4d11_c40c_0863_681c,
-        64'heee1_f1f8_3045_b48d, 
+        64'heee1_f1f8_3045_b48d,
         64'h3957_8be7_37ea_944f
     };
 
     // Instancja testowanego modułu (DUT)
     Keccak1600 dut (
-        .i_clk(clk),
-        .i_rst(rst),
-        .i_first(first),
-        .i_valid(valid),
-        .i_ready(ready),
-        .i_mode_shake128(mode_shake128),
-        .i_keep(keep),
-        .i_squeeze_len(squeeze_len),
-        .i_last(last),
-        .i_data(data),
-        .o_ready(o_ready),
-        .o_valid(o_valid),
-        .o_last(o_last),
-        .o_data(o_data)
+        .aclk(clk),
+        .aresetn(aresetn),
+        .s_axis_tvalid(valid),
+        .s_axis_tkeep(keep),
+        .s_axis_tlast(last),
+        .s_axis_tdata(data),
+        .s_axis_tready(o_ready),
+        .m_axis_tdata(o_data),
+        .m_axis_tready(ready),
+        .m_axis_tvalid(o_valid),
+        .m_axis_tlast(o_last)
     );
 
     // Zegar 100 MHz
@@ -53,19 +49,24 @@ module tb_keccak1600;
     // Główna sekwencja testowa
     initial begin
         // Reset
-        #25 rst = 0;
+        #25 aresetn = 1;
         wait (o_ready == 1'b1);
 
+        // Nagłówek: [15:0] długość wyjścia w słowach, [16] tryb (1 = SHAKE128)
+        @(negedge clk);
+        valid = 1'b1;
+        last  = 1'b0;
+        data  = {47'd0, mode_shake128, squeeze_len};
+        keep  = 8'hFF;
+
         // Nadanie wiadomości "abc" (3 bajty w formacie Little-Endian)
-        @(posedge clk);
-        first = 1'b1;
+        @(negedge clk);
         valid = 1'b1;
         last  = 1'b1;
         data  = 64'h0000_0000_0063_6261; // 'a'=0x61, 'b'=0x62, 'c'=0x63
         keep  = 8'h07;                    // 3 bajty ważne (8'b0000_0111)
 
-        @(posedge clk);
-        first = 1'b0;
+        @(negedge clk);
         valid = 1'b0;
         last  = 1'b0;
         data  = 64'd0;
