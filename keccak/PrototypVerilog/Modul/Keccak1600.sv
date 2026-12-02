@@ -55,7 +55,7 @@ localparam bit [63:0] RC [0:23] = '{
 };
 
 /*
-    Automat Stanów i Rejestry
+    Poszczególne stany i rejestry
 */
 
 localparam IDLE = 0, ABSORB = 1, PAD = 2, ROUNDS = 3, SQUEEZE = 4;
@@ -185,7 +185,7 @@ always_ff @(posedge aclk) begin
 
                     L - Długość danych na wyjściu w 64 bitowych słowach - 16 bitów
                     M - Bit regulujący, czy moduł ma działać w trybie SHAKE128 (domyślnie SHAKE256)
-                    PAD - wyzerowane
+                    PAD - Wyzerowane
                 */
                 if (s_axis_tvalid && s_axis_tready) begin
                     out_len_q       <= s_axis_tdata[15:0];
