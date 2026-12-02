@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 module Keccak_wrapper (
     // Do aclk i aresetn dodano parametry zgodnie z UG994. Oznaczają, że sygnały m_axis i s_axis należą do domeny zegara aclk i aresetn jest ich resetem i jest aktywny nisko
     (* X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF s_axis:m_axis, ASSOCIATED_RESET aresetn" *)

@@ -27,12 +27,15 @@ webtalk*
 *.ip_user_files/
 *.srcs/sources_1/bd/*/ip/
 *.srcs/sources_1/bd/*/ipshared/
+**/*.srcs/utils_1/
+*.dcp
 NA/
 
 #  Workspace Vitis
 #  W repo zostaje tylko to, czego nie da się wygenerować: XSA (opis sprzętu),
 #  vitis-comp.json komponentów i źródła aplikacji (src/).
-#  Platformę (BSP, FSBL, export) Vitis odtwarza z rawMicro/design_1_wrapper.xsa.
+#  Platformę (BSP, FSBL, export) Vitis odtwarza z pliku XSA:
+#  rawMicro/design_1_wrapper.xsa oraz keccak_cora/keccak_cora.xsa.
 _ide/
 .metadata/
 **/build/
@@ -40,6 +43,9 @@ _ide/
 rawMicro/platform/
 rawMicro/hello_world/
 rawMicro/.rigel_lopper/
+keccak_cora/vitis/platform/
+keccak_cora/vitis/.rigel_lopper/
+keccak_cora/vitis/.rigel_lopper_temp_platform/
 compile_commands.json
 .compile_commands/
 .clangd
