@@ -155,13 +155,10 @@ printf("Keccak-f[1600]: %llu cyc/permutacje\n",
             printf("%d/%d\n", i + 1, NTESTS);
     }
 
-    // TODO (krok 4.5): wypisanie wyników z kg, sg, vf.
-    // Tymczasowo, żeby kompilator nie zgłaszał nieużywanych funkcji/zmiennych:
     printf("KeyGen avg %.2f us (%llu cyc)\n", ticks_to_us(kg.sum / NTESTS),
            (unsigned long long)ticks_to_cycles(kg.sum / NTESTS));
     printf("Sign   avg %.2f us\n", ticks_to_us(sg.sum / NTESTS));
     printf("Verify avg %.2f us\n", ticks_to_us(vf.sum / NTESTS));
-
 
     return 0;
 }
