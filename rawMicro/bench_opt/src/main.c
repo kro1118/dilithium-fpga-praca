@@ -29,6 +29,11 @@ static uint64_t kstate[25];
 static const keccak_state rng_init = {{0x1F, [20] = (1ULL << 63)}, SHAKE128_RATE};
 static keccak_state rng;
 
+// Do porównania
+static keccak_state hst;
+// Do porównania
+static keccak_state hst;
+
 //  Deklaracje do testów
 static uint8_t pk[CRYPTO_PUBLICKEYBYTES];
 static uint8_t sk[CRYPTO_SECRETKEYBYTES];
@@ -97,7 +102,7 @@ int main (void) {
     for (volatile int k = 0; k < 1000000; k++) ;
     printf("timer test: %llu tickow\n", (unsigned long long)(ticks() - a));
     
-    // test sprawdzający ile taktów zegara zajmuje pomiar czasu, obecny również wa test_speed.c
+    // test sprawdzający ile taktów zegara zajmuje pomiar czasu, obecny również w test_speed.c
     uint64_t overhead = UINT64_MAX;
     for (int i = 0; i < 100; i++) {
         uint64_t a = ticks(), b = ticks();
@@ -112,7 +117,7 @@ int main (void) {
         keccak_permute_bench(kstate);
     uint64_t perm_ticks = ticks() - t0 - overhead;
 
-printf("Keccak-f[1600]: %llu cyc/permutacje\n",
+    printf("Keccak-f[1600]: %llu cyc/permutacje\n",
        (unsigned long long)(ticks_to_cycles(perm_ticks) / NPERM));
 
     // Rozgrzewka dla zapełnienia cachy
@@ -128,6 +133,7 @@ printf("Keccak-f[1600]: %llu cyc/permutacje\n",
         }
     }
     randombytes_reset();
+    shake256_init(&hst);
 
     for (int i = 0; i < NTESTS; i++) {
         randombytes(m, MLEN);
@@ -150,10 +156,24 @@ printf("Keccak-f[1600]: %llu cyc/permutacje\n",
             return -1;
         }
 
+        // Do porównania 
+        shake256_absorb(&hst, pk, CRYPTO_PUBLICKEYBYTES);
+        shake256_absorb(&hst, sk, CRYPTO_SECRETKEYBYTES);
+        shake256_absorb(&hst, sm, smlen);
+
         // Hearbeat co 100 iteracji – poza mierzonym czasem
         if ((i + 1) % 100 == 0)
             printf("%d/%d\n", i + 1, NTESTS);
     }
+
+    // Skrót wszystkich kluczy i podpisów do porównania z ty uzyskanym w pl
+    uint8_t hash[32];
+    shake256_finalize(&hst);
+    shake256_squeeze(hash, sizeof hash, &hst);
+    printf("Skrot: ");
+    for (size_t i = 0; i < sizeof hash; i++)
+        printf("%02x", hash[i]);
+    printf("\n");
 
     printf("KeyGen avg %.2f us (%llu cyc)\n", ticks_to_us(kg.sum / NTESTS),
            (unsigned long long)ticks_to_cycles(kg.sum / NTESTS));

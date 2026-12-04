@@ -24,6 +24,9 @@
 static const keccak_state rng_init = {{0x1F, [20] = (1ULL << 63)}, SHAKE128_RATE};
 static keccak_state rng;
 
+// Do porównania
+static keccak_state hst;
+
 //  Deklaracje do testów
 static uint8_t pk[CRYPTO_PUBLICKEYBYTES];
 static uint8_t sk[CRYPTO_SECRETKEYBYTES];
@@ -112,7 +115,9 @@ int main (void) {
             return -1;
         }
     }
+
     randombytes_reset();
+    shake256_init(&hst);
 
     for (int i = 0; i < NTESTS; i++) {
         randombytes(m, MLEN);
@@ -135,13 +140,26 @@ int main (void) {
             return -1;
         }
 
+        // Do porównania 
+        shake256_absorb(&hst, pk, CRYPTO_PUBLICKEYBYTES);
+        shake256_absorb(&hst, sk, CRYPTO_SECRETKEYBYTES);
+        shake256_absorb(&hst, sm, smlen);
+
         // Hearbeat co 100 iteracji – poza mierzonym czasem
         if ((i + 1) % 100 == 0)
             printf("%d/%d\n", i + 1, NTESTS);
-    }
 
-    // TODO (krok 4.5): wypisanie wyników z kg, sg, vf.
-    // Tymczasowo, żeby kompilator nie zgłaszał nieużywanych funkcji/zmiennych:
+    }
+    
+    // Skrót wszystkich kluczy i podpisów do porównania z ty uzyskanym w pl
+    uint8_t hash[32];
+    shake256_finalize(&hst);
+    shake256_squeeze(hash, sizeof hash, &hst);
+    printf("Skrot: ");
+    for (size_t i = 0; i < sizeof hash; i++)
+        printf("%02x", hash[i]);
+    printf("\n");
+
     printf("KeyGen avg %.2f us (%llu cyc)\n", ticks_to_us(kg.sum / NTESTS),
            (unsigned long long)ticks_to_cycles(kg.sum / NTESTS));
     printf("Sign   avg %.2f us\n", ticks_to_us(sg.sum / NTESTS));
