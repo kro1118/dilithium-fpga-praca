@@ -2,12 +2,15 @@
 # Testy poprawności i wydajności Dilithium z raportem w Markdown.
 #
 # Użycie:
-#   ./bench.sh <katalog> [katalog_bazowy]
+#   ./bench.sh <katalog> [katalog_bazowy] [--add-hw]
+#   ./bench.sh --add-hw
 #
 # Przykłady:
 #   ./bench.sh opt                  # wyniki dla opt
 #   ./bench.sh opt ref              # wyniki dla opt + porównanie z ref
 #   ./bench.sh opt ref > wynik.md   # raport do pliku (postęp idzie na stderr)
+#   ./bench.sh opt ref --add-hw     # + pomiar na Corze: ref, opt i opt z Keccakiem w PL
+#   ./bench.sh --add-hw             # tylko pomiar na Corze (szczegóły: bench_cora.sh)
 #
 # Zmienne środowiskowe:
 #   MODES="3"       które warianty Dilithium testować (domyślnie tylko 3, np. MODES="2 3 5")
@@ -31,9 +34,24 @@ FAILED=0
 log() { printf '%s\n' "$*" >&2; }
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
+
+# --add-hw może stać w dowolnym miejscu; reszta argumentów to katalogi.
+ADD_HW=0
+for a do
+  shift
+  case $a in
+    --add-hw) ADD_HW=1 ;;
+    -*) usage ;;
+    *) set -- "$@" "$a" ;;
+  esac
+done
+
+if [ $# -eq 0 ] && [ "$ADD_HW" -eq 1 ]; then
+  exec "$ROOT/bench_cora.sh"
+fi
 
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 DIR=$1
@@ -290,6 +308,16 @@ if [ "$FAILED" -ne 0 ]; then
   for f in "$TMP"/*.err; do
     [ -e "$f" ] && { log "--- $(basename "$f" .runs.err) ---"; cat "$f" >&2; }
   done
+fi
+
+if [ "$ADD_HW" -eq 1 ]; then
+  # Czasy ref z laptopa (Dilithium3) trafiają do tabeli porównawczej z Corą.
+  LAPTOP_REF=""
+  if [ -s "$TMP/ref_3.res" ]; then
+    LAPTOP_REF=$(awk '{ print $2, $4, $6 }' "$TMP/ref_3.res")
+  fi
+  echo
+  LAPTOP_REF="$LAPTOP_REF" "$ROOT/bench_cora.sh" || FAILED=1
 fi
 
 exit "$FAILED"
