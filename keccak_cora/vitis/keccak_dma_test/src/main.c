@@ -1,21 +1,18 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
-#include "xaxidma.h"        // Sterownik AXI DMA
 #include "xparameters.h"    // XPAR_AXI_DMA_0_BASEADDR = 0x40400000
 #include "xil_cache.h"
 #include "xil_io.h"
 #include "xiltimer.h"
 #include "xtimer_config.h" 
 #include "fips202.h"        // Do porównania
+#include "hw_fips202.h"
 
 #define MAX_MSG_BYTES   2048
-#define MAX_OUT_WORDS   128
+#define MAX_OUT_WORDS   256
 
-static uint64_t txbuf[1 + MAX_MSG_BYTES / 8] __attribute__((aligned(64))); 
-static uint64_t rxbuf[MAX_OUT_WORDS]         __attribute__((aligned(64))); 
 
-static XAxiDma dma; // deklaracja dma
 
 static const size_t test_lens[] = {
     0, 1, 3, 7, 8, 9,          // granice 64 bitowego słowa
@@ -24,46 +21,10 @@ static const size_t test_lens[] = {
     272, 1000, 2000            // kilka bloków
 };
 
-static const size_t test_outs[] = { 8, 32, 136, 168, 840 };   // 840 B = ExpandA w Dilithium
+static const size_t test_outs[] = { 1, 8, 32, 33, 136, 168, 840 };   // 840 B = ExpandA w Dilithium
 
 static uint8_t test_msg[MAX_MSG_BYTES];
 static uint8_t out_hw[MAX_OUT_WORDS * 8], out_sw[MAX_OUT_WORDS * 8];
-
-static void dma_reset(void) {
-    XAxiDma_Reset(&dma);
-    while (!XAxiDma_ResetIsDone(&dma)) ;
-    XAxiDma_IntrDisable(&dma, XAXIDMA_IRQ_ALL_MASK, XAXIDMA_DEVICE_TO_DMA);
-    XAxiDma_IntrDisable(&dma, XAXIDMA_IRQ_ALL_MASK, XAXIDMA_DMA_TO_DEVICE);
-}
-
-static int hw_shake(int mode128, const uint8_t *msg, size_t mlen,
-                    uint8_t *out, size_t out_bytes) {
-                        
-    size_t out_words = out_bytes / 8;
-    txbuf[0] = (uint64_t)out_words | ((uint64_t)(mode128 & 1) << 16);  
-    memcpy(&txbuf[1], msg, mlen);
-    size_t tx_bytes = 8 + mlen;
-
-    Xil_DCacheFlushRange((UINTPTR)txbuf, tx_bytes);     // Zaczytanie danych z cacha do ramu
-    Xil_DCacheFlushRange((UINTPTR)rxbuf, out_bytes);
-    
-    // transfery
-    if (XAxiDma_SimpleTransfer(&dma, (UINTPTR)rxbuf, out_bytes, XAXIDMA_DEVICE_TO_DMA) != XST_SUCCESS) return -1;
-    if (XAxiDma_SimpleTransfer(&dma, (UINTPTR)txbuf, tx_bytes,  XAXIDMA_DMA_TO_DEVICE) != XST_SUCCESS) return -2;
-
-    uint32_t guard = 0;
-    while (XAxiDma_Busy(&dma, XAXIDMA_DMA_TO_DEVICE) || XAxiDma_Busy(&dma, XAXIDMA_DEVICE_TO_DMA)) {
-        if (++guard > 10000000) return -3;   // prosty watchdog
-    }
-
-    Xil_DCacheInvalidateRange((UINTPTR)rxbuf, out_bytes);   // Zaczytanie danych z ramu do cacha
-    memcpy(out, rxbuf, out_bytes);
-
-    uint32_t got = XAxiDma_ReadReg(XPAR_AXI_DMA_0_BASEADDR, XAXIDMA_RX_OFFSET + XAXIDMA_BUFFLEN_OFFSET);
-    if (got != out_bytes) { printf("wyslano %lu B zamiast %u B\n", (unsigned long)got, (unsigned)out_bytes); return -4; }
-
-    return 0;
-}
 
 static void run_tests(void) {
     const size_t nlens = sizeof(test_lens) / sizeof(test_lens[0]);
@@ -82,21 +43,16 @@ static void run_tests(void) {
                 size_t out_len = test_outs[oi];
                 total++;
 
-                memset(out_hw, 0, out_len);
+                memset(out_hw, 0xAA, out_len + 1); // Plus jeden bajt kontrolny
                 
                 // shake w PL
-                int r = hw_shake(mode128, test_msg, len, out_hw, out_len);
+                if (mode128)    hw_shake128(out_hw, out_len, test_msg, len);
+                else            hw_shake256(out_hw, out_len, test_msg, len);
 
                 // shake w PS
                 if (mode128) shake128(out_sw, out_len, test_msg, len);
                 else         shake256(out_sw, out_len, test_msg, len);
 
-                if (r != 0) {
-                    printf("Błąd działania shake w PL: tryb: %s wiadomość: %u B wyjście: %u B: hw_shake = %d\n",
-                           mode128 ? "SHAKE128" : "SHAKE256", (unsigned)len, (unsigned)out_len, r);
-                    dma_reset();
-                    continue;
-                }
                 if (memcmp(out_hw, out_sw, out_len) != 0) {
                     size_t k = 0;
                     while (out_hw[k] == out_sw[k]) k++;
@@ -105,23 +61,18 @@ static void run_tests(void) {
                            (unsigned)k, out_hw[k], out_sw[k]);
                     continue;
                 }
+                if (out_hw[out_len] != 0xAA) {
+                    printf("Nadpisany bajt za wyjściem: tryb: %s wiadomość: %u B wyjście: %u B\n",
+                           mode128 ? "SHAKE128" : "SHAKE256", (unsigned)len, (unsigned)out_len);
+                    continue;
+                }
+
                 pass++;
             }
         }
         
     }
-    printf("Poprawne / Wszystkie : %d/%d\n", pass, total);
-}
-
-static int dma_init(void) {
-    XAxiDma_Config *cfg = XAxiDma_LookupConfig(XPAR_AXI_DMA_0_BASEADDR);
-    if (!cfg) return -1;
-    if (XAxiDma_CfgInitialize(&dma, cfg) != XST_SUCCESS) return -1;
-    if (XAxiDma_HasSg(&dma)) return -1;          // W block design podkreślono, że scatter gatther nie jest implementowant
- 
-    XAxiDma_IntrDisable(&dma, XAXIDMA_IRQ_ALL_MASK, XAXIDMA_DEVICE_TO_DMA);
-    XAxiDma_IntrDisable(&dma, XAXIDMA_IRQ_ALL_MASK, XAXIDMA_DMA_TO_DEVICE);
-    return 0;
+    printf("Zakończone testy [Poprawne / Wszystkie] : %d/%d\n", pass, total);
 }
 
 /*
@@ -166,7 +117,8 @@ static void run_bench(void) {
 
         // Rozgrzewka 
         for (int i = 0; i < 10; i++) {
-            hw_shake(bc->mode128, test_msg, bc->mlen, out_hw, bc->out_len);
+            if (bc->mode128)    hw_shake128(out_hw, bc->out_len, test_msg, bc->mlen);
+            else                hw_shake256(out_hw, bc->out_len, test_msg, bc->mlen);
             if (bc->mode128) shake128(out_sw, bc->out_len, test_msg, bc->mlen);
             else             shake256(out_sw, bc->out_len, test_msg, bc->mlen);
         }
@@ -174,7 +126,8 @@ static void run_bench(void) {
         // Całkowity koszt użycia hw_shake widziany przez program
         uint64_t t0 = ticks();
         for (int i = 0; i < NBENCH; i++)
-            hw_shake(bc->mode128, test_msg, bc->mlen, out_hw, bc->out_len);
+            if (bc->mode128)    hw_shake128(out_hw, bc->out_len, test_msg, bc->mlen);
+            else                hw_shake256(out_hw, bc->out_len, test_msg, bc->mlen);
         uint64_t t_hw = ticks() - t0;
 
         // Całkowity czas jaki zajmuje wywołanie shake w PS
@@ -200,7 +153,7 @@ int main(void) {
     Xil_DCacheEnable();
     Xil_Out32(XPAR_GLOBAL_TMR_BASEADDR + 0x08, 0x1);   // start globalnego timera
 
-    if (dma_init()) {
+    if (hw_keccak_init()) {
         printf("Błąd inicjalizacji DMA\n");
         return -1;
     }
