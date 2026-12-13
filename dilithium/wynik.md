@@ -1,17 +1,19 @@
-## Wyniki: `opt` vs `ref` (2026-12-04 14:38)
+## Wyniki: `opt` vs `ref` (2026-12-08 13:22)
 
 | Parametr | Wartość |
 |---|---|
-| Commit | `7ca57a1` |
+| Commit | `9c5a09f` |
 | CPU | AMD Ryzen 5 7535U with Radeon Graphics (12 rdz.) |
 | Architektura | x86_64 |
 | System | Linux 6.12.117+deb13-amd64 |
 | Kompilator | cc (Debian 14.2.0-19) 14.2.0 |
 | CFLAGS | `-Wall -Wextra -Wpedantic -Wmissing-prototypes -Wredundant-decls -Wshadow -Wvla -Wpointer-arith -O3 -fomit-frame-pointer` |
-| Governor / boost | performance / włączony |
+| Governor / boost | powersave / włączony |
 | Przypięcie do rdzenia | tak (rdzeń 11) |
 | Próby na uruchomienie | `opt`: 10000, `ref`: 10000 |
 | Uruchomienia na pomiar | 5 |
+
+> ⚠️ Governor CPU to `powersave`, a nie `performance` – taktowanie zmienia się w trakcie pomiaru, wyniki mogą być zaszumione.
 
 ### Poprawność
 
@@ -26,9 +28,9 @@ rozrzut = różnica między najgorszą a najlepszą średnią. Duży rozrzut ozn
 
 | Wariant | Operacja | Średnia | Minimum | op/s | Rozrzut | Średnia `ref` | Rozrzut `ref` | Przyspieszenie |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Dilithium3 | KeyGen | 101.36 | 99.26 | 9866 | 0.3% | 118.00 | 2.5% | 1.16× |
-| Dilithium3 | Sign | 333.54 | 122.82 | 2998 | 1.9% | 502.31 | 2.3% | 1.51× |
-| Dilithium3 | Verify | 98.51 | 96.42 | 10151 | 0.2% | 116.10 | 2.6% | 1.18× |
+| Dilithium3 | KeyGen | 100.89 | 98.47 | 9912 | 2.8% | 117.49 | 1.9% | 1.16× |
+| Dilithium3 | Sign | 335.90 | 122.03 | 2977 | 3.3% | 500.41 | 3.4% | 1.49× |
+| Dilithium3 | Verify | 98.04 | 95.76 | 10200 | 2.8% | 115.63 | 1.7% | 1.18× |
 
 ### Rozmiary [B]
 
@@ -36,11 +38,11 @@ rozrzut = różnica między najgorszą a najlepszą średnią. Duży rozrzut ozn
 |---|---:|---:|---:|
 | Dilithium3 | 1952 | 4032 | 3309 |
 
-## Wyniki: Cora Z7-10 (2026-12-04 14:39)
+## Wyniki: Cora Z7-10 (2026-12-08 13:24)
 
 | Parametr    | Wartość                                           |
 | ----------- | ------------------------------------------------- |
-| Commit      | `7ca57a1` + niezacommitowane zmiany               |
+| Commit      | `9c5a09f`                                         |
 | Płytka      | Cora Z7-10 (XC7Z010), Cortex-A9 650 MHz           |
 | Keccak w PL | `Keccak1600.sv` przez AXI DMA (`keccak_cora.bit`) |
 | Kompilator  | arm-xilinx-eabi-gcc.real (GCC) 13.3.0             |
@@ -65,8 +67,8 @@ Laptop: najlepsza średnia z `bench.sh` (kolumna pusta, gdy nie mierzono `ref`).
 
 | Operacja | Laptop `ref` | Cora `ref` | Cora `opt` | Cora `opt` + Keccak w PL | PL vs Cora `opt` | PL vs Cora `ref` |
 | -------- | -----------: | ---------: | ---------: | -----------------------: | ---------------: | ---------------: |
-| KeyGen   |       118.00 |    4346.92 |    4064.36 |                  1266.82 |            3.21× |            3.43× |
-| Sign     |       502.31 |   14157.86 |   13274.97 |                  8472.64 |            1.57× |            1.67× |
-| Verify   |       116.10 |    4443.27 |    4145.04 |                  1505.94 |            2.75× |            2.95× |
+| KeyGen   |       117.49 |    4348.38 |    4062.03 |                  1268.43 |            3.20× |            3.43× |
+| Sign     |       500.41 |   14158.61 |   13269.66 |                  8475.79 |            1.57× |            1.67× |
+| Verify   |       115.63 |    4443.92 |    4143.09 |                  1507.19 |            2.75× |            2.95× |
 
 Keccak-f[1600] na PS: 10927 cykli/permutację.
