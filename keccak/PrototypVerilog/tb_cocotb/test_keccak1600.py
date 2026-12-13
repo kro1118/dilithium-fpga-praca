@@ -38,16 +38,19 @@ async def axis_send(dut, data, keep=0xFF, last=0):
             break
     dut.s_axis_tvalid.value = 0
 
-# Prosta wiadomość
-async def send_message(dut, msg: bytes, out_words: int, mode128: bool, junk: bool = False):
+# Wysyłanie wiadomości, z możliwością dodania losowych danych w paddingu i prawdopodobieństwa powstania opóźnienia pomiędzy wiadomościami
+async def send_message(dut, msg: bytes, out_words: int, mode128: bool, 
+    add_junk: bool = False, p_gap: float = 0.0):
     # Wysłanie headera
     header = out_words | (int(mode128) << 16)
     await axis_send(dut, header, last=(len(msg) == 0))
     #Podział i wysyłanie wiadomości
     chunks = [msg[i:i+8] for i in range (0, len(msg), 8)]
     for i, chunk in enumerate(chunks):
+        if random.random() < p_gap:                             
+            await ClockCycles(dut.aclk, random.randint(1, 3))  
         # Logika wysyłania losowych danych w paddingu
-        if junk:
+        if add_junk:
             pad = random.randbytes(8-len(chunk))
         else :
             pad = b"" # Pusty ciąg bajtów
@@ -56,8 +59,8 @@ async def send_message(dut, msg: bytes, out_words: int, mode128: bool, junk: boo
                         keep=(1 << len(chunk)) - 1,  # Obliczanie keep, dla 2 bajtów 0x03, dla 8 0xFF
                         last=(i == len(chunks) - 1))
 
-# Odebranie z oczekiwaniem i tvalid
-async def recive(dut, delay: int = 0) -> list[int]:
+# Odebranie z dodanym wymuszonym oczekiwaniem oraz przerwami
+async def recive(dut, delay: int = 0, p_gap: float = 0.0) -> list[int]:
     dut.m_axis_tready.value = 0
     if delay > 0:
         while True:                             
@@ -65,20 +68,23 @@ async def recive(dut, delay: int = 0) -> list[int]:
             await ReadOnly()
             if dut.m_axis_tvalid.value == 1:
                 break
-        await ClockCycles(dut.aclk, delay)         
-    dut.m_axis_tready.value = 1    
+        await ClockCycles(dut.aclk, delay)        
     words = []
     while True:
+        ready = random.random() >= p_gap           
+        dut.m_axis_tready.value = int(ready)
         await ReadOnly()
-        if dut.m_axis_tvalid.value == 1:
+        done = False
+        if ready and dut.m_axis_tvalid.value == 1:
             words.append(int(dut.m_axis_tdata.value))
-            if dut.m_axis_tlast.value == 1:
-                break
+            done = dut.m_axis_tlast.value == 1
         await RisingEdge(dut.aclk)
-    await RisingEdge(dut.aclk)
+        if done:
+            break
     dut.m_axis_tready.value = 0
     return words
 
+# Sprawdzenie poprawności modułu na jednej losowej wiadomości
 @cocotb.test()
 async def test_simple(dut):
     cocotb.start_soon(Clock(dut.aclk, 10, "ns").start())
@@ -96,7 +102,7 @@ async def test_simple(dut):
 
 # Test z losowymi danymi, sprawdzający ogólną poprawność algorytmu
 @cocotb.test()
-async def test_random(dut):
+async def test_random_messages (dut):
     cocotb.start_soon(Clock(dut.aclk, 10, "ns").start())
     await reset(dut)
 
@@ -117,7 +123,7 @@ async def test_random(dut):
 
 # Test wysyłania wiadomości o pełnych i niepełnych długościach (sprawdzenie tkeep)
 @cocotb.test()
-async def test_lenghts(dut):
+async def test_border_lenghts(dut):
     cocotb.start_soon(Clock(dut.aclk,10,"ns").start())
     await reset(dut)
 
@@ -141,7 +147,7 @@ async def test_lenghts(dut):
 
 # Test wysyłania wiadomości z losowymi danymi w paddingu
 @cocotb.test()
-async def test_junk(dut):
+async def test_random_data_in_padding(dut):
     cocotb.start_soon(Clock(dut.aclk, 10, "ns").start())
     await reset(dut)
 
@@ -162,7 +168,7 @@ async def test_junk(dut):
 
 # Test z pustą ostatnią wiadomością (dopuszczalne w AXI)
 @cocotb.test()
-async def test_null_last(dut):
+async def test_last_message_null(dut):
     cocotb.start_soon(Clock(dut.aclk, 10, "ns").start())
     await reset(dut)
 
@@ -204,7 +210,7 @@ async def test_late_ready(dut):
 
 # Test z innymi wiadomościami w kolejce
 @cocotb.test()
-async def test_queue(dut):
+async def test_messages_in_queue(dut):
     cocotb.start_soon(Clock(dut.aclk, 10, "ns").start())
     await reset(dut)
 
@@ -253,8 +259,8 @@ async def test_out_len_zero(dut):
                 await RisingEdge(dut.aclk)
                 await ReadOnly()
                 assert dut.m_axis_tvalid.value == 0, f"mode128={mode128}, len={msg_len}: Moduł wysyła dane przy zadanej zerowej długości wyjścia"
-            await RisingEdge(dut.aclk)
             assert dut.s_axis_tready.value == 1, f"mode128={mode128}, len={msg_len}: moduł nie wrócił do IDLE"
+            await RisingEdge(dut.aclk)
 
     msg = random.randbytes(34)
     out_words = 4
@@ -267,3 +273,25 @@ async def test_out_len_zero(dut):
     expected = to_words(golden(msg,out_words*8,mode128))
     assert got == expected, f"\n Otrzymano | Oczekiwano : {[hex(w) for w in got]} | {[hex(w) for w in expected]} \n"
 
+# Test z przerywaniem nadawanie i odbieraniem
+@cocotb.test()
+async def test_random_breaks_in_streams(dut):
+    cocotb.start_soon(Clock(dut.aclk, 10, "ns").start())
+    await reset(dut)
+
+    n = int(os.environ.get("N_RANDOM_BREAKS", 100))
+    for p in (0.1, 0.5, 0.9):
+        for i in range(n):
+            mode128   = random.choice([False, True])
+            msg_len   = random.randint(0, 3 * 168)     
+            out_words = random.randint(1, 50)          
+            msg       = random.randbytes(msg_len)
+
+            await send_message(dut, msg, out_words, mode128, False, p)
+            got = await recive(dut, 0, p)
+
+            expected = to_words(golden(msg, out_words * 8, mode128))
+            assert got == expected, (
+                f"Iteracja {i}: mode128={mode128}, len={msg_len}, out_words={out_words}\n"
+                f" got: {[hex(w) for w in got]}\n exp: {[hex(w) for w in expected]}")
+        
