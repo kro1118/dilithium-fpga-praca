@@ -21,7 +21,7 @@ ifeq ($(WAVES),1)
   EXTRA_ARGS += --trace-fst --trace-structs
 endif
 
-N_RANDOM ?= 60
+N_RANDOM ?= 1000
 export N_RANDOM
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
