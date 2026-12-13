@@ -237,7 +237,9 @@ always_ff @(posedge aclk) begin
             end
 
             PAD: begin
-                if (keep_bytes == 8'hFF && target_index > input_max_index)
+                if (out_len_q == 16'd0)
+                    state <= IDLE;   
+                else if (keep_bytes == 8'hFF && target_index > input_max_index)
                     state <= ROUNDS;
                 else begin
                     input_index  <= 0;
