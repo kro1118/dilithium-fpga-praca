@@ -195,10 +195,14 @@ always_ff @(posedge aclk) begin
                     input_index     <= 0;
                     squeeze_len     <= 0;
                     padding_added   <= 1'b0;
-                    if (s_axis_tlast) begin                       
+                    if (s_axis_tlast) begin
+                        if (s_axis_tdata[15:0]==16'd0)
+                            state <= IDLE;
+                        else begin
                         squeeze_active <= 1'b1;
                         keep_bytes     <= 8'hFF;
                         state          <= PAD;
+                        end
                     end else begin
                         squeeze_active <= 1'b0;
                         state          <= ABSORB;
