@@ -100,8 +100,6 @@ int crypto_sign_signature_internal(uint8_t *sig,
   polyvecl mat[K], s1, y, z;
   polyveck t0, s2, w1, w0, h;
   poly cp;
-  uint8_t cpos[TAU];
-  int32_t csgn[TAU];
   hw_keccak_state state;
 
   rho = seedbuf;
@@ -130,6 +128,11 @@ int crypto_sign_signature_internal(uint8_t *sig,
   /* Expand matrix and transform vectors */
   polyvec_matrix_expand(mat, rho);
 
+  // Dodanie stałych współczynników, żeby nie musieć ich transformować przy każdym obrocie
+  polyvecl_ntt(&s1);
+  polyveck_ntt(&s2);
+  polyveck_ntt(&t0);
+
 rej:
   /* Sample intermediate vector y */
   polyvecl_uniform_gamma1(&y, rhoprime, nonce++);
@@ -151,10 +154,12 @@ rej:
   hw_shake256_finalize(&state);
   hw_shake256_squeeze(sig, CTILDEBYTES, &state);
   poly_challenge(&cp, sig);
-  poly_challenge_sparse(cpos, csgn, &cp);
+  poly_ntt(&cp);
+
 
   /* Compute z, reject if it reveals secret */
-  polyvecl_mul_sparse(&z, &s1, cpos, csgn);
+  polyvecl_pointwise_poly_montgomery(&z, &cp, &s1);
+  polyvecl_invntt_tomont(&z);
   polyvecl_add(&z, &z, &y);
   polyvecl_reduce(&z);
   if(polyvecl_chknorm(&z, GAMMA1 - BETA))
@@ -162,14 +167,16 @@ rej:
 
   /* Check that subtracting cs2 does not change high bits of w and low bits
    * do not reveal secret information */
-  polyveck_mul_sparse(&h, &s2, cpos, csgn);
+  polyveck_pointwise_poly_montgomery(&h, &cp, &s2);
+  polyveck_invntt_tomont(&h);
   polyveck_sub(&w0, &w0, &h);
   polyveck_reduce(&w0);
   if(polyveck_chknorm(&w0, GAMMA2 - BETA))
     goto rej;
 
   /* Compute hints for w1 */
-  polyveck_mul_sparse(&h, &t0, cpos, csgn);
+  polyveck_pointwise_poly_montgomery(&h, &cp, &t0);
+  polyveck_invntt_tomont(&h);
   polyveck_reduce(&h);
   if(polyveck_chknorm(&h, GAMMA2))
     goto rej;

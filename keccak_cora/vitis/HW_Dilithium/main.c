@@ -42,6 +42,13 @@ static const char *const prof_names[PROF_NCAT] = {
     [PROF_RNG]                = "generatora losowości benchmarku",
 };
 
+static const char *const prof_op_names[PROF_NOP] = {
+    [PROF_OP_KEYGEN] = "Generacja klucza",
+    [PROF_OP_SIGN]   = "Podpis",
+    [PROF_OP_VERIFY] = "Weryfikacja",
+};
+
+
 // Kod dostarcza zawsze ten sam ciąg bitów, nie zapewnia losowości, tylko do testów
 static const keccak_state rng_init = {{0x1F, [20] = (1ULL << 63)}, SHAKE128_RATE};
 static keccak_state rng;
@@ -170,14 +177,17 @@ int main (void) {
     for (int i = 0; i < NTESTS; i++) {
         randombytes(m, MLEN);
 
+        prof_op = PROF_OP_KEYGEN;
         t0 = ticks();
         crypto_sign_keypair(pk, sk);
         stat_add(&kg, ticks() - t0 - overhead);
 
+        prof_op = PROF_OP_SIGN;
         t0 = ticks();
         crypto_sign(sm, &smlen, m, MLEN, ctx, CTXLEN, sk);
         stat_add(&sg, ticks() - t0 - overhead);
 
+        prof_op = PROF_OP_VERIFY;
         t0 = ticks();
         ret = crypto_sign_open(m2, &mlen, sm, smlen, ctx, CTXLEN, pk);
         stat_add(&vf, ticks() - t0 - overhead);
@@ -205,28 +215,37 @@ int main (void) {
     uint8_t hash[32];
     shake256_finalize(&hst);
     shake256_squeeze(hash, sizeof hash, &hst);
-    // printf("Skrot: ");
-    // for (size_t i = 0; i < sizeof hash; i++)
-    //     printf("%02x", hash[i]);
-    // printf("\n");
+    printf("Skrot: ");
+    for (size_t i = 0; i < sizeof hash; i++)
+        printf("%02x", hash[i]);
+    printf("\n");
 
-    // Czas wywołań NTT
-    uint64_t all_time = ticks_to_cycles(kg.sum + sg.sum + vf.sum);
+    // Do możliwości porówniania czasów wykonania poszczególnych funkcji z poszczególnymi etapami
+    uint64_t op_cycles[PROF_NOP] = {
+        [PROF_OP_KEYGEN] = ticks_to_cycles(kg.sum),
+        [PROF_OP_SIGN]   = ticks_to_cycles(sg.sum),
+        [PROF_OP_VERIFY] = ticks_to_cycles(vf.sum),
+    };
 
-    // Przykład zwykłego wydrukowania pomiarów
-    // printf("Statystyki NTT: \n \t %.1f wywołań na iterację, \n \t %llu zajętych cykli przez wywołanie, \n \t %.1f%% czasu całego algorytmu \n \n",
-    //     (double)prof_slots[PROF_NTT].calls/NTESTS,
-    //     (unsigned long long)prof_slots[PROF_NTT].cycles / prof_slots[PROF_NTT].calls,
-    //     100 * (double)prof_slots[PROF_NTT].cycles / (double)all_time);
+    for (int op = 0; op < PROF_NOP; op++) {
+        printf(" ------------------------ %s ------------------------  \n", prof_op_names[op]);
+        uint64_t assigned = 0;
 
-    for (int i = 0; i < PROF_NCAT; i++) {
-        const prof_slot_t *s = &prof_slots[i];
-        printf("Statystyki %s: \n \t %.1f wywołań na iterację, \n \t %llu zajętych cykli przez wywołanie, \n \t %.1f%% czasu całego algorytmu \n \n",
-            prof_names[i] ? prof_names[i] : "?",
-            (double)s->calls/NTESTS,
-            (unsigned long long)s->cycles / s->calls,
-            100 * (double)s->cycles / (double)all_time);
-    }
+        for (int i = 0; i < PROF_NCAT; i++) {
+            const prof_slot_t *s = &prof_slots[op][i];
+            if (s->calls == 0)                           // Dodane, bo w przypadku braku danych jest dzielenie przez 0
+                continue;
+            assigned += s->cycles;
+            printf("\t Statystyki %s: \n \t \t %.1f wywołań na iterację, \n \t \t %llu zajętych cykli przez wywołanie, \n \t \t %.1f%% czasu operacji \n \n",
+                prof_names[i] ? prof_names[i] : "?",
+                (double)s->calls/NTESTS,
+                (unsigned long long)s->cycles / s->calls,
+                100 * (double)s->cycles / (double)op_cycles[op]);
+        }
+
+    printf("Nieprzypisane: %.1f%% czasu operacji\n\n",
+        100.0 - 100.0 * (double)assigned / (double)op_cycles[op]);
+}
 
     printf("Generacja Klucza avg %.2f us\n", ticks_to_us(kg.sum / NTESTS));
     printf("Podpis           avg %.2f us\n", ticks_to_us(sg.sum / NTESTS));

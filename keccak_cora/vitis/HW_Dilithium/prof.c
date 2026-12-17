@@ -18,4 +18,5 @@ void prof_init(void) {
     asm volatile ("MCR p15, 0, %0, c9, c12, 1\t\n" :: "r" (0x80000000u));
 }
 
-prof_slot_t prof_slots[PROF_NCAT];
+int prof_op;
+prof_slot_t prof_slots[PROF_NOP][PROF_NCAT];

@@ -29,6 +29,13 @@ enum {
     PROF_NCAT   // Wygodne do sprawdzania z ilu funkcji korzystamy
 };
 
+enum {
+    PROF_OP_KEYGEN,
+    PROF_OP_SIGN,
+    PROF_OP_VERIFY,
+    PROF_NOP // Ta sama rola co NCAT
+};
+
 extern int prof_op;
 
 // Struct do przechowywania danych o liczbe wywołań i cykli zajętych przez funkcję
@@ -37,11 +44,11 @@ typedef struct {
     uint32_t calls;
 } prof_slot_t;
 
-extern prof_slot_t prof_slots[PROF_NCAT];
+extern prof_slot_t prof_slots[PROF_NOP][PROF_NCAT];
 
 static inline void prof_add(int cat, uint32_t t0) {
-    prof_slots[cat].cycles += (uint32_t)(prof_cycles() - t0);
-    prof_slots[cat].calls++;
+    prof_slots[prof_op][cat].cycles += (uint32_t)(prof_cycles() - t0);
+    prof_slots[prof_op][cat].calls++;
 }   
 
 #endif
