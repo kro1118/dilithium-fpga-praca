@@ -7,6 +7,7 @@
 #include "randombytes.h"
 #include "symmetric.h"
 #include "fips202.h"
+#include "prof.h"
 
 /*************************************************
 * Name:        crypto_sign_keypair
@@ -29,7 +30,9 @@ int crypto_sign_keypair(uint8_t *pk, uint8_t *sk) {
   polyveck s2, t1, t0;
 
   /* Get randomness for rho, rhoprime and key */
+  uint32_t p0 = prof_cycles();
   randombytes(seedbuf, SEEDBYTES);
+  prof_add(PROF_RNG, p0);
   seedbuf[SEEDBYTES+0] = K;
   seedbuf[SEEDBYTES+1] = L;
   hw_shake256(seedbuf, 2*SEEDBYTES + CRHBYTES, seedbuf, SEEDBYTES+2);
@@ -219,7 +222,9 @@ int crypto_sign_signature(uint8_t *sig,
     pre[2 + i] = ctx[i];
 
 #ifdef DILITHIUM_RANDOMIZED_SIGNING
+  uint32_t p0 = prof_cycles();
   randombytes(rnd, RNDBYTES);
+  prof_add(PROF_RNG, p0);
 #else
   for(i=0;i<RNDBYTES;i++)
     rnd[i] = 0;

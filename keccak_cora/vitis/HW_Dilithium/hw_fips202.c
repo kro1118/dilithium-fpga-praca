@@ -6,6 +6,7 @@
 #include "xil_cache.h" // dla flush i invalidate
 #include "fips202.h" // Dla stałych
 #include "hw_fips202.h" 
+#include "prof.h"
 
 #define HW_MAX_OUT 2048
 
@@ -42,6 +43,8 @@ static void hw_state_init(hw_keccak_state *state, uint8_t mode) {
 static void hw_run(int mode128, const uint8_t *msg, size_t mlen,
                     size_t out_bytes) {
 
+    uint32_t t0 = prof_cycles();
+    
     if (mlen > HW_MAX_IN || out_bytes == 0 || out_bytes > HW_MAX_OUT || (out_bytes % 8) != 0) {
         printf("mlen = %u, out_bytes = %u\n", (unsigned)mlen, (unsigned)out_bytes);
         critical_error("złe argumenty hw_run");
@@ -54,7 +57,10 @@ static void hw_run(int mode128, const uint8_t *msg, size_t mlen,
 
     Xil_DCacheFlushRange((UINTPTR)txbuf, tx_bytes);     // Zaczytanie danych z cacha do ramu
     Xil_DCacheFlushRange((UINTPTR)rxbuf, out_bytes);
-    
+
+    prof_add(PROF_PL_PREP, t0);
+    t0 = prof_cycles();
+
     // transfery
     if (XAxiDma_SimpleTransfer(&dma, (UINTPTR)rxbuf, out_bytes, XAXIDMA_DEVICE_TO_DMA) != XST_SUCCESS) critical_error("start S2MM");
     if (XAxiDma_SimpleTransfer(&dma, (UINTPTR)txbuf, tx_bytes,  XAXIDMA_DMA_TO_DEVICE) != XST_SUCCESS) critical_error("start MM2S");
@@ -64,10 +70,16 @@ static void hw_run(int mode128, const uint8_t *msg, size_t mlen,
         if (++guard > 10000000) critical_error("timeout DMA");   // prosty watchdog
     }
 
+
+    prof_add(PROF_PL_DMA, t0);
+    t0 = prof_cycles();
+
     Xil_DCacheInvalidateRange((UINTPTR)rxbuf, out_bytes);   // Zaczytanie danych z ramu do cacha
 
     uint32_t got = XAxiDma_ReadReg(XPAR_AXI_DMA_0_BASEADDR, XAXIDMA_RX_OFFSET + XAXIDMA_BUFFLEN_OFFSET);
     if (got != out_bytes) { printf("got: %u, out_bytes: %u \n", (unsigned) got , (unsigned) out_bytes); critical_error("zła dlugosc S2MM"); }
+
+    prof_add(PROF_PL_RECV, t0);
 }
 
 static void hw_state_squeeze(uint8_t * out, size_t outlen, hw_keccak_state *state) {

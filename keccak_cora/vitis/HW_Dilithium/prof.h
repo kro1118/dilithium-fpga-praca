@@ -17,8 +17,19 @@ enum {
     PROF_NTT,
     PROF_INV_NTT,
     PROF_MULTIPLICATION_NTT,
+    PROF_MUL_C,        
+    PROF_EXPAND_A,     
+    PROF_EXPAND_S,     
+    PROF_EXPAND_MASK,  
+    PROF_CHALLENGE,    
+    PROF_PL_PREP,      
+    PROF_PL_DMA,       
+    PROF_PL_RECV,      
+    PROF_RNG, 
     PROF_NCAT   // Wygodne do sprawdzania z ilu funkcji korzystamy
 };
+
+extern int prof_op;
 
 // Struct do przechowywania danych o liczbe wywołań i cykli zajętych przez funkcję
 typedef struct {

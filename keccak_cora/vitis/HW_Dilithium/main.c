@@ -31,6 +31,15 @@ static const char *const prof_names[PROF_NCAT] = {
     [PROF_NTT]                = "NTT",
     [PROF_INV_NTT]            = "INVNTT",
     [PROF_MULTIPLICATION_NTT] = "mnożenia po NTT",
+    [PROF_MUL_C]              = "mnożenia przez wyzwanie c",
+    [PROF_EXPAND_A]           = "próbkowania macierzy A",
+    [PROF_EXPAND_S]           = "próbkowania sekretów s1, s2",
+    [PROF_EXPAND_MASK]        = "rozpakowania maski y",
+    [PROF_CHALLENGE]          = "losowania wyzwania c",
+    [PROF_PL_PREP]            = "przygotowania danych dla PL",
+    [PROF_PL_DMA]             = "transferu i obliczeń w PL",
+    [PROF_PL_RECV]            = "odbioru wyniku z PL",
+    [PROF_RNG]                = "generatora losowości benchmarku",
 };
 
 // Kod dostarcza zawsze ten sam ciąg bitów, nie zapewnia losowości, tylko do testów

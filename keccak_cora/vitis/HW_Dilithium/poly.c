@@ -322,6 +322,7 @@ static unsigned int rej_uniform(int32_t *a,
   unsigned int ctr, pos;
   uint32_t t;
   DBENCH_START();
+  uint32_t t0 = prof_cycles();
 
   ctr = pos = 0;
   while(ctr < len && pos + 3 <= buflen) {
@@ -335,6 +336,7 @@ static unsigned int rej_uniform(int32_t *a,
   }
 
   DBENCH_STOP(*tsample);
+  prof_add(PROF_EXPAND_A, t0);
   return ctr;
 }
 
@@ -397,6 +399,7 @@ static unsigned int rej_eta(int32_t *a,
   unsigned int ctr, pos;
   uint32_t t0, t1;
   DBENCH_START();
+  uint32_t p0 = prof_cycles();
 
   ctr = pos = 0;
   while(ctr < len && pos < buflen) {
@@ -420,6 +423,7 @@ static unsigned int rej_eta(int32_t *a,
 #endif
   }
 
+  prof_add(PROF_EXPAND_S, p0);
   DBENCH_STOP(*tsample);
   return ctr;
 }
@@ -481,7 +485,9 @@ void poly_uniform_gamma1(poly *a,
 
   stream256_init(&state, seed, nonce);
   stream256_squeezeblocks(buf, POLY_UNIFORM_GAMMA1_NBLOCKS, &state);
+  uint32_t p0 = prof_cycles();
   polyz_unpack(a, buf);
+  prof_add(PROF_EXPAND_MASK, p0);
 }
 
 /*************************************************
@@ -505,6 +511,7 @@ void poly_challenge(poly *c, const uint8_t seed[CTILDEBYTES]) {
   hw_shake256_finalize(&state);
   hw_shake256_squeezeblocks(buf, 1, &state);
 
+  uint32_t p0 = prof_cycles();
   signs = 0;
   for(i = 0; i < 8; ++i)
     signs |= (uint64_t)buf[i] << 8*i;
@@ -526,6 +533,7 @@ void poly_challenge(poly *c, const uint8_t seed[CTILDEBYTES]) {
     c->coeffs[b] = 1 - 2*(signs & 1);
     signs >>= 1;
   }
+  prof_add(PROF_CHALLENGE, p0);
 }
 
 /*
@@ -552,6 +560,7 @@ void poly_challenge_sparse(uint8_t pos[TAU], int32_t sgn[TAU], const poly *c) {
 void poly_mul_sparse(poly *r, const poly *a, const uint8_t pos[TAU], const int32_t sgn[TAU]) {
   unsigned int i, k, p;
   int32_t s;
+  uint32_t p0 = prof_cycles();
 
   for(k = 0; k < N; ++k)
     r->coeffs[k] = 0;
@@ -564,6 +573,7 @@ void poly_mul_sparse(poly *r, const poly *a, const uint8_t pos[TAU], const int32
     for(k = N - p; k < N; ++k)          /* zawinięcie: X^N = -1 */
       r->coeffs[k + p - N] -= s * a->coeffs[k];
   }
+  prof_add(PROF_MUL_C, p0);
 }
 
 /*************************************************
