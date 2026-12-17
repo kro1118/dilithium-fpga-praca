@@ -44,6 +44,7 @@ set(USER_COMPILE_SOURCES
 "../sign.c"
 "../symmetric-shake.c"
 "../hw_fips202.c"
+"../prof.c"
 )
 
 # -----------------------------------------

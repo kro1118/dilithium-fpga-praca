@@ -5,6 +5,7 @@
 #include "reduce.h"
 #include "rounding.h"
 #include "symmetric.h"
+#include "prof.h"
 
 #ifdef DBENCH
 #include "test/cpucycles.h"
@@ -122,7 +123,10 @@ void poly_shiftl(poly *a) {
 void poly_ntt(poly *a) {
   DBENCH_START();
 
+  // Dodanie pomiaru czasu
+  uint32_t t0 = prof_cycles();
   ntt(a->coeffs);
+  prof_add(PROF_NTT, t0);
 
   DBENCH_STOP(*tmul);
 }
@@ -139,7 +143,9 @@ void poly_ntt(poly *a) {
 void poly_invntt_tomont(poly *a) {
   DBENCH_START();
 
+  uint32_t t0 = prof_cycles();
   invntt_tomont(a->coeffs);
+  prof_add(PROF_INV_NTT, t0);
 
   DBENCH_STOP(*tmul);
 }
@@ -159,8 +165,10 @@ void poly_pointwise_montgomery(poly *c, const poly *a, const poly *b) {
   unsigned int i;
   DBENCH_START();
 
+  uint32_t t0 = prof_cycles();
   for(i = 0; i < N; ++i)
     c->coeffs[i] = montgomery_reduce((int64_t)a->coeffs[i] * b->coeffs[i]);
+  prof_add(PROF_MULTIPLICATION_NTT, t0);
 
   DBENCH_STOP(*tmul);
 }

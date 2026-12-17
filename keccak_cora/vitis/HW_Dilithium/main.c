@@ -10,6 +10,7 @@
 #include "fips202.h"  
 #include "xil_io.h"
 #include "hw_fips202.h"
+#include "prof.h"
 
 #define CPU_HZ    ((uint64_t)XPAR_CPU_CORE_CLOCK_FREQ_HZ)
 #define TIMER_HZ  ((uint64_t)COUNTS_PER_SECOND)
@@ -25,6 +26,12 @@ void keccak_permute_bench(uint64_t state[25]);
 #define NPERM 10000
 static uint64_t kstate[25];
 
+// Do ładnych wydruków
+static const char *const prof_names[PROF_NCAT] = {
+    [PROF_NTT]                = "NTT",
+    [PROF_INV_NTT]            = "INVNTT",
+    [PROF_MULTIPLICATION_NTT] = "mnożenia po NTT",
+};
 
 // Kod dostarcza zawsze ten sam ciąg bitów, nie zapewnia losowości, tylko do testów
 static const keccak_state rng_init = {{0x1F, [20] = (1ULL << 63)}, SHAKE128_RATE};
@@ -67,15 +74,15 @@ static void stat_add(stat_t *s, uint64_t dt) {
 
 static int check_iteration(int ret, size_t smlen, size_t mlen) {
     if (ret) {
-        printf("BLAD: Weryfikacja podpisu nie przeszła\n");
+        printf("BŁĄD: Weryfikacja podpisu nie przeszła\n");
         return -1;
     }
     if (smlen != MLEN + CRYPTO_BYTES || mlen != MLEN) {
-        printf("BLAD: Zła długość (smlen=%u, mlen=%u)\n", (unsigned)smlen, (unsigned)mlen);
+        printf("BŁĄD: Zła długość (smlen=%u, mlen=%u)\n", (unsigned)smlen, (unsigned)mlen);
         return -1;
     }
     if (memcmp(m, m2, MLEN)) {
-        printf("BLAD: Odzyskana wiadomość różni sie od oryginału\n");
+        printf("BŁĄD: Odzyskana wiadomość różni sie od oryginału\n");
         return -1;
     }
     return 0;
@@ -96,11 +103,21 @@ int main (void) {
     // Ten sam kontekst co w test_dilithium.c
     snprintf((char *)ctx, CTXLEN, "test_dilitium");
     
-    printf("CPU %llu Hz, timer %llu Hz\n", (unsigned long long)CPU_HZ, (unsigned long long)TIMER_HZ); 
+    // printf("CPU %llu Hz, timer %llu Hz\n", (unsigned long long)CPU_HZ, (unsigned long long)TIMER_HZ); 
 
     Xil_Out32(XPAR_GLOBAL_TMR_BASEADDR + 0x08, 0x1);
-    uint64_t a = ticks();
-    for (volatile int k = 0; k < 1000000; k++) ;
+
+    prof_init();
+
+    // Test ile tików odczytano w x cykli. Cykli cpu powinno być dwa razy więcej, bo timer używa zegara peryfierów, który jest dwa razy wolniejszy
+    // uint64_t tk0 = ticks();
+    // uint32_t cy0 = prof_cycles();
+    // for (volatile int k = 0; k < 1000000; k++) ;
+    // uint32_t cy1 = prof_cycles();
+    // uint64_t tk1 = ticks();
+    // printf("Test PMU: %lu cykli, %llu tików, stosunek %.3f\n",
+    //        (unsigned long)(cy1 - cy0), (unsigned long long)(tk1 - tk0),
+    //        (double)(cy1 - cy0) / (double)(tk1 - tk0));
     
     // test sprawdzający ile taktów zegara zajmuje pomiar czasu, obecny również wa test_speed.c
     uint64_t overhead = UINT64_MAX;
@@ -120,8 +137,8 @@ int main (void) {
         keccak_permute_bench(kstate);
     uint64_t perm_ticks = ticks() - t0 - overhead;
 
-    printf("Keccak-f[1600]: %llu Cykli/permutacje\n",
-       (unsigned long long)(ticks_to_cycles(perm_ticks) / NPERM));
+    // printf("Keccak-f[1600]: %llu Cykli/permutacje\n",
+    //    (unsigned long long)(ticks_to_cycles(perm_ticks) / NPERM));
 
     // Rozgrzewka dla zapełnienia cachy
     randombytes_reset();
@@ -138,7 +155,9 @@ int main (void) {
 
     randombytes_reset();
     shake256_init(&hst);
+    prof_reset();
 
+    // Pętla pomiarowa
     for (int i = 0; i < NTESTS; i++) {
         randombytes(m, MLEN);
 
@@ -165,24 +184,46 @@ int main (void) {
         shake256_absorb(&hst, sk, CRYPTO_SECRETKEYBYTES);
         shake256_absorb(&hst, sm, smlen);
 
-        // Hearbeat co 100 iteracji – poza mierzonym czasem
+        // Hearbeat co 100 iteracji
         if ((i + 1) % 100 == 0)
-            printf("%d/%d\n", i + 1, NTESTS);
+            printf("-");
+
     }
 
-    // Skrót wszystkich kluczy i podpisów do porównania z ty uzyskanym w pl
+    printf("\n \n");
+
+    // Skrót wszystkich kluczy i podpisów do porównania z tym uzyskanym w pl
     uint8_t hash[32];
     shake256_finalize(&hst);
     shake256_squeeze(hash, sizeof hash, &hst);
-    printf("Skrot: ");
-    for (size_t i = 0; i < sizeof hash; i++)
-        printf("%02x", hash[i]);
-    printf("\n");
+    // printf("Skrot: ");
+    // for (size_t i = 0; i < sizeof hash; i++)
+    //     printf("%02x", hash[i]);
+    // printf("\n");
 
-    printf("KeyGen avg %.2f us (%llu cyc)\n", ticks_to_us(kg.sum / NTESTS),
-           (unsigned long long)ticks_to_cycles(kg.sum / NTESTS));
-    printf("Sign   avg %.2f us\n", ticks_to_us(sg.sum / NTESTS));
-    printf("Verify avg %.2f us\n", ticks_to_us(vf.sum / NTESTS));
+    // Czas wywołań NTT
+    uint64_t all_time = ticks_to_cycles(kg.sum + sg.sum + vf.sum);
+
+    // Przykład zwykłego wydrukowania pomiarów
+    // printf("Statystyki NTT: \n \t %.1f wywołań na iterację, \n \t %llu zajętych cykli przez wywołanie, \n \t %.1f%% czasu całego algorytmu \n \n",
+    //     (double)prof_slots[PROF_NTT].calls/NTESTS,
+    //     (unsigned long long)prof_slots[PROF_NTT].cycles / prof_slots[PROF_NTT].calls,
+    //     100 * (double)prof_slots[PROF_NTT].cycles / (double)all_time);
+
+    for (int i = 0; i < PROF_NCAT; i++) {
+        const prof_slot_t *s = &prof_slots[i];
+        printf("Statystyki %s: \n \t %.1f wywołań na iterację, \n \t %llu zajętych cykli przez wywołanie, \n \t %.1f%% czasu całego algorytmu \n \n",
+            prof_names[i] ? prof_names[i] : "?",
+            (double)s->calls/NTESTS,
+            (unsigned long long)s->cycles / s->calls,
+            100 * (double)s->cycles / (double)all_time);
+    }
+
+    printf("Generacja Klucza avg %.2f us\n", ticks_to_us(kg.sum / NTESTS));
+    printf("Podpis           avg %.2f us\n", ticks_to_us(sg.sum / NTESTS));
+    printf("Weryfikacja      avg %.2f us\n", ticks_to_us(vf.sum / NTESTS));
+
+
 
 
     return 0;

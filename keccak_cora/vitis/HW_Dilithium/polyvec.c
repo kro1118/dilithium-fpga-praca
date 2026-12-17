@@ -4,6 +4,7 @@
 #include "poly.h"
 // dodano do obsługi zmienionej funkcji polyvec_matrix_pointwise_montgomery()
 #include "reduce.h"
+#include "prof.h"
 
 /*************************************************
 * Name:        expand_mat
@@ -137,12 +138,15 @@ void polyvecl_pointwise_acc_montgomery(poly *w,
   unsigned int i, j;
   int64_t acc;
 
+  uint32_t t0 = prof_cycles();
   for (i = 0; i < N; i++) {
     acc = 0;
     for (j=0; j < L; j++)
       acc += (int64_t) u->vec[j].coeffs[i] * v->vec[j].coeffs[i];
     w->coeffs[i] = montgomery_reduce(acc);
   }
+  prof_add(PROF_MULTIPLICATION_NTT, t0);
+
 }
 
 /*************************************************
